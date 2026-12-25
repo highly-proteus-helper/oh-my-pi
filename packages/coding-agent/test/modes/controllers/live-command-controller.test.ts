@@ -16,10 +16,12 @@ import { InputController } from "@oh-my-pi/pi-coding-agent/modes/controllers/inp
 import { LiveCommandController } from "@oh-my-pi/pi-coding-agent/modes/controllers/live-command-controller";
 import type { InteractiveModeContext } from "@oh-my-pi/pi-coding-agent/modes/types";
 import type { AgentSessionEvent } from "@oh-my-pi/pi-coding-agent/session/agent-session-events";
+import { StatusHud } from "@oh-my-pi/pi-coding-agent/ui/dock/index";
 import { type OverlayHandle, Shell } from "@oh-my-pi/pi-coding-agent/ui/shell/index";
 import { EventBus } from "@oh-my-pi/pi-coding-agent/utils/event-bus";
 import { type JSXNode, resolveChildren, signal } from "@oh-my-pi/pi-tui";
 import { keyEvent } from "../../helpers/input-harness";
+import { renderRows, transcriptText } from "../../helpers/mode-terminal";
 import { type Gate, gate } from "../../helpers/tcodingagen16";
 import { useModeHarness } from "../../helpers/tcodingagen19";
 
@@ -285,7 +287,7 @@ describe("LiveCommandController", () => {
 			await typed;
 
 			expect(viewer.used()).toEqual({ asked: [viewer.id], hostAudio: [] });
-			expect(ctx.showError).toHaveBeenLastCalledWith("no such audio endpoint");
+			expect(ctx.showError).toHaveBeenLastCalledWith("no such audio endpoint", expect.anything());
 		} finally {
 			await controller.stop();
 		}
@@ -303,7 +305,7 @@ describe("LiveCommandController", () => {
 			await controller.handleCommand();
 
 			expect(viewer.used()).toEqual({ asked: [viewer.id], hostAudio: [] });
-			expect(ctx.showError).toHaveBeenLastCalledWith("no such audio endpoint");
+			expect(ctx.showError).toHaveBeenLastCalledWith("no such audio endpoint", expect.anything());
 		} finally {
 			await controller.stop();
 		}
@@ -426,6 +428,26 @@ describe("LiveCommandController", () => {
 	});
 });
 
+describe("a live call beside a text request", () => {
+	const h = useModeHarness();
+
+	it("shows the error it ends with and leaves the request going", async () => {
+		const workingRow = () => renderRows(() => StatusHud({ model: h.mode.hud.status })).join("\n");
+		const { controller, created } = stubbed(h.mode);
+		await controller.handleCommand();
+		h.mode.startPendingSubmission({ text: "explain the build" });
+		expect(workingRow()).toContain("Working");
+
+		created[0]!.callbacks.onTerminal(new Error("The live call's audio on Laptop ended."));
+
+		expect(transcriptText(h.mode.shell)).toContain("The live call's audio on Laptop ended.");
+		expect(workingRow()).toContain("Working");
+		// Withdrawing the request, as Esc does before it starts, still hands its text back.
+		expect(h.mode.cancelPendingSubmission()).toBe(true);
+		expect(h.mode.composer.text()).toBe("explain the build");
+	});
+});
+
 describe("`/live` held by an input hook", () => {
 	let hook: Gate;
 	let runtime: ExtensionRuntime;
@@ -462,7 +484,7 @@ describe("`/live` held by an input hook", () => {
 		await sent;
 
 		expect(viewer.used()).toEqual({ asked: [viewer.id], hostAudio: [] });
-		expect(showError).toHaveBeenCalledWith("no such audio endpoint");
+		expect(showError).toHaveBeenCalledWith("no such audio endpoint", expect.anything());
 	});
 });
 
@@ -487,7 +509,7 @@ describe("`/live` queued during a compaction", () => {
 		await h.mode.flushCompactionQueue();
 
 		expect(viewer.used()).toEqual({ asked: [viewer.id], hostAudio: [] });
-		expect(showError).toHaveBeenCalledWith("no such audio endpoint");
+		expect(showError).toHaveBeenCalledWith("no such audio endpoint", expect.anything());
 	});
 });
 

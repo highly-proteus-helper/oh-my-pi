@@ -865,7 +865,8 @@ export interface InteractiveModeContext {
 	showStatus(message: string, options?: ShowStatusOptions): void;
 	/** Show the ctrl+p role chip track above the editor, `activeIndex` filled. */
 	showModelCycleTrack(segments: readonly TrackSegment[], activeIndex: number): void;
-	showError(message: string): void;
+	/** Show an error line and reset the text turn's pending state; `keepTurn`: the error is not that turn's, which goes on. */
+	showError(message: string, options?: { keepTurn?: boolean }): void;
 	showPinnedError(message: string, actions?: readonly ErrorBannerAction[]): void;
 	clearPinnedError(): void;
 	showWarning(message: string, options?: { hideWithToolActivity?: boolean }): void;

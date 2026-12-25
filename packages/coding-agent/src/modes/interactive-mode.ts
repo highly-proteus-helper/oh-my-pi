@@ -7465,11 +7465,13 @@ export class InteractiveMode implements InteractiveModeContext {
 		this.#uiHelpers.showStatus(message, options);
 	}
 
-	showError(message: string): void {
-		this.#pendingSubmittedInput = undefined;
-		this.clearOptimisticUserMessage();
-		this.#working.setMessage();
-		this.clearWorking("turn");
+	showError(message: string, options?: { keepTurn?: boolean }): void {
+		if (!options?.keepTurn) {
+			this.#pendingSubmittedInput = undefined;
+			this.clearOptimisticUserMessage();
+			this.#working.setMessage();
+			this.clearWorking("turn");
+		}
 		this.#uiHelpers.showError(message);
 	}
 

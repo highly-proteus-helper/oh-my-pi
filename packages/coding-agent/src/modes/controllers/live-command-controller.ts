@@ -421,7 +421,8 @@ export class LiveCommandController {
 		this.#releasePowerAssertion();
 		this.#restoreEditor();
 		if (error) {
-			this.#ctx.showError(error.message);
+			// A text request can run beside the call and goes on after it.
+			this.#ctx.showError(error.message, { keepTurn: true });
 		} else if (session.endedIdleAfterMinutes !== undefined) {
 			const minutes = session.endedIdleAfterMinutes;
 			this.#ctx.showStatus(

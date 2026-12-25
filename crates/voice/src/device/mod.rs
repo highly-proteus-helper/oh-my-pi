@@ -9,6 +9,7 @@
 //! system default. Ids are stable for a device across reconnects where the OS
 //! allows:
 //! - macOS: the `CoreAudio` device UID.
+//! - iOS: the system input or output route, even when the port changes.
 //! - Windows: the WASAPI endpoint id string.
 //! - Linux: `pulse:<sink or source name>` when a `PulseAudio` (or
 //!   `PipeWire`-pulse) server is reachable, otherwise `alsa:<PCM name>`.
@@ -18,8 +19,8 @@
 //!
 //! # Backends
 //! One backend per platform, each implementing the same two devices against
-//! the OS audio API directly: `CoreAudio` `AudioQueue` on macOS, shared-mode
-//! WASAPI with automatic format conversion on Windows, and the `PulseAudio`
+//! the OS audio API directly: `CoreAudio` `AudioQueue` on macOS, `RemoteIO`
+//! on iOS, shared-mode WASAPI on Windows, and the `PulseAudio`
 //! simple API with an ALSA fallback (both loaded via `dlopen`) on Linux.
 //! The Android backend uses `AAudio`.
 //! Every backend delegates format conversion, channel mixing, and resampling
@@ -48,11 +49,37 @@
 //!   post-return guarantee applies only to external callers. The engine never
 //!   stops from callbacks; the carve-out exists for contract soundness, not for
 //!   use. Dropping a device stops it.
+//!
+//! # Host apps on iOS
+//! `AVAudioSession` is shared by the whole app, and this crate sets it while a
+//! device is open:
+//! - Opening the first device sets the category to `playAndRecord`, the mode to
+//!   `voiceChat`, the speaker as the default route with Bluetooth headsets
+//!   allowed, and the preferred buffer duration. It then activates the session.
+//! - Closing the last device, or failing to open the first, deactivates the
+//!   session and restores those four settings as they were before.
+//! - Whether the session was already active is not remembered. A host app with
+//!   audio of its own has to activate the session again after a call.
+//! - A host app should not change or deactivate the session while a device is
+//!   open. Changes it makes to those settings are overwritten afterwards.
+//! - After an interruption the devices restart when iOS reports its end or the
+//!   app becomes active. If a phone call or Siri still has the audio when the
+//!   app becomes active, they stay open and silent, no failure is reported, and
+//!   the next such event tries again. If they cannot restart for another reason
+//!   or once iOS reported the end, or if the media services were reset, they
+//!   are closed and the call reports the failure.
 
 #[cfg(target_os = "macos")]
 mod coreaudio;
 #[cfg(target_os = "macos")]
 use coreaudio as imp;
+
+#[cfg(target_os = "ios")]
+mod ios;
+#[cfg(target_os = "ios")]
+use ios as imp;
+#[cfg(any(target_os = "ios", test))]
+mod recovery;
 
 #[cfg(target_os = "windows")]
 mod wasapi;
@@ -73,6 +100,7 @@ use linux as imp;
 
 #[cfg(not(any(
 	target_os = "macos",
+	target_os = "ios",
 	target_os = "android",
 	target_os = "windows",
 	target_os = "linux"
@@ -80,6 +108,7 @@ use linux as imp;
 mod unsupported;
 #[cfg(not(any(
 	target_os = "macos",
+	target_os = "ios",
 	target_os = "android",
 	target_os = "windows",
 	target_os = "linux"
@@ -206,7 +235,8 @@ impl PlaybackDevice {
 /// opened with this config, before a fill callback observing no new data
 /// can be trusted as genuine drain rather than an in-flight refill. Fixed
 /// at three for backends with a hardware/API-enforced queue depth
-/// (`CoreAudio` `AudioQueue` buffer count, WASAPI padding cap); `PulseAudio`
+/// (`CoreAudio` `AudioQueue` buffer count, WASAPI padding cap) and as
+/// headroom for `RemoteIO`'s hardware render cycle on iOS. `PulseAudio`
 /// scales this with the widened remote/`PULSE_LATENCY_MSEC` backlog before
 /// the stream even opens (see `linux::playback_drain_periods`). `AAudio` also
 /// uses three; its worker enforces the bound itself.

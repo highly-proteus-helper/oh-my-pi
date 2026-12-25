@@ -5,10 +5,15 @@
 ### Added
 
 - Android apps that embed the `omp-voice` Rust crate can run live calls through the phone’s microphone and speaker or a connected headset; this npm package still ships no Android addon ([#24319](https://github.com/can1357/oh-my-pi/pull/24319) by [@highly-proteus-helper](https://github.com/highly-proteus-helper))
+- iOS apps that embed the `omp-voice` Rust crate can run live calls through the device’s microphone and speaker or a Bluetooth headset; this npm package still ships no iOS addon ([#24106](https://github.com/can1357/oh-my-pi/pull/24106) by [@Xytronix](https://github.com/Xytronix)).
 
 ### Fixed
 
 - Fixed `Shell` builtins on Linux losing piped or here-document input they share with a running external program, as in `gen | cmp - <(gzip -dc f)` or a `read` loop that starts background programs ([#23555](https://github.com/can1357/oh-my-pi/issues/23555), [#24225](https://github.com/can1357/oh-my-pi/pull/24225) by [@ArcueidMP](https://github.com/ArcueidMP)).
+
+### Changed
+
+- Live WebRTC calls continue near the live position after the speaker stalls for a second or more, instead of playing the missed audio late ([#24106](https://github.com/can1357/oh-my-pi/pull/24106) by [@Xytronix](https://github.com/Xytronix)).
 
 ## [19.8.13] - 2026-12-24
 
